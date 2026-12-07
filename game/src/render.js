@@ -1,46 +1,41 @@
 // render.js - HUD, scoreboard, overlays, shot charge meter, commentary, and goal effects
 
 export function renderHUD(ctx, rules, canvasWidth) {
-  // Scoreboard background panel (large, high contrast, readable at a glance)
   ctx.fillStyle = 'rgba(10, 16, 26, 0.95)';
   ctx.strokeStyle = 'rgba(255, 255, 255, 0.35)';
   ctx.lineWidth = 2.5;
-  const panelWidth = 420;
-  const panelHeight = 64;
-  const panelX = (canvasWidth - panelWidth) / 2;
-  const panelY = 12;
+  const scoreboardWidth = 420;
+  const scoreboardHeight = 64;
+  const scoreboardX = (canvasWidth - scoreboardWidth) / 2;
+  const scoreboardY = 12;
 
   ctx.beginPath();
-  ctx.roundRect(panelX, panelY, panelWidth, panelHeight, 10);
+  ctx.roundRect(scoreboardX, scoreboardY, scoreboardWidth, scoreboardHeight, 10);
   ctx.fill();
   ctx.stroke();
 
-  // Team Names
   ctx.fillStyle = '#ffffff';
   ctx.font = 'bold 17px sans-serif';
   ctx.textAlign = 'right';
-  ctx.fillText('SELATAN', panelX + 110, panelY + 28);
+  ctx.fillText('SELATAN', scoreboardX + 110, scoreboardY + 28);
 
   ctx.textAlign = 'left';
-  ctx.fillText('UTARA', panelX + panelWidth - 110, panelY + 28);
+  ctx.fillText('UTARA', scoreboardX + scoreboardWidth - 110, scoreboardY + 28);
 
-  // Score
   ctx.fillStyle = '#ffeb3b';
   ctx.font = 'bold 28px sans-serif';
   ctx.textAlign = 'center';
-  ctx.fillText(`${rules.selatanScore}  -  ${rules.utaraScore}`, panelX + panelWidth / 2, panelY + 32);
+  ctx.fillText(`${rules.selatanScore}  -  ${rules.utaraScore}`, scoreboardX + scoreboardWidth / 2, scoreboardY + 32);
 
-  // Match Clock
   ctx.fillStyle = '#4caf50';
   ctx.font = 'bold 16px sans-serif';
   ctx.textAlign = 'center';
-  ctx.fillText(`${rules.matchMinute}'`, panelX + panelWidth / 2, panelY + 54);
+  ctx.fillText(`${rules.matchMinute}'`, scoreboardX + scoreboardWidth / 2, scoreboardY + 54);
 
-  // Commentary banner at bottom
   ctx.fillStyle = 'rgba(10, 16, 26, 0.9)';
-  ctx.fillRect(panelX - 80, ctx.canvas.height - 46, panelWidth + 160, 36);
+  ctx.fillRect(scoreboardX - 80, ctx.canvas.height - 46, scoreboardWidth + 160, 36);
   ctx.strokeStyle = 'rgba(255, 255, 255, 0.25)';
-  ctx.strokeRect(panelX - 80, ctx.canvas.height - 46, panelWidth + 160, 36);
+  ctx.strokeRect(scoreboardX - 80, ctx.canvas.height - 46, scoreboardWidth + 160, 36);
 
   ctx.fillStyle = '#ffeb3b';
   ctx.font = 'bold 14px sans-serif';
@@ -50,21 +45,19 @@ export function renderHUD(ctx, rules, canvasWidth) {
 
 export function renderChargeMeter(ctx, player, chargePower) {
   if (chargePower <= 0) return;
-  const radius = player.radius + 10;
-  const angle = (chargePower / 25) * Math.PI * 2;
+  const ringRadius = player.radius + 10;
+  const sweepAngle = (chargePower / 25) * Math.PI * 2;
 
-  // Outer glow ring
   ctx.strokeStyle = 'rgba(255, 235, 59, 0.4)';
   ctx.lineWidth = 6;
   ctx.beginPath();
-  ctx.arc(player.x, player.y, radius, 0, Math.PI * 2);
+  ctx.arc(player.x, player.y, ringRadius, 0, Math.PI * 2);
   ctx.stroke();
 
-  // Active charge arc
   ctx.strokeStyle = '#ffeb3b';
   ctx.lineWidth = 5;
   ctx.beginPath();
-  ctx.arc(player.x, player.y, radius, -Math.PI / 2, -Math.PI / 2 + angle);
+  ctx.arc(player.x, player.y, ringRadius, -Math.PI / 2, -Math.PI / 2 + sweepAngle);
   ctx.stroke();
 }
 
@@ -106,15 +99,14 @@ export function renderOverlays(ctx, rules, canvasWidth, canvasHeight) {
     ctx.fillStyle = '#ffeb3b';
     ctx.fillText(`Result: Selatan ${rules.selatanScore} - ${rules.utaraScore} Utara`, canvasWidth / 2, canvasHeight / 2 - 10);
 
-    // Rematch Button box
-    const btnW = 200;
-    const btnH = 54;
-    const btnX = (canvasWidth - btnW) / 2;
-    const btnY = canvasHeight / 2 + 35;
+    const buttonW = 200;
+    const buttonH = 54;
+    const buttonX = (canvasWidth - buttonW) / 2;
+    const buttonY = canvasHeight / 2 + 35;
 
     ctx.fillStyle = '#2e7d32';
     ctx.beginPath();
-    ctx.roundRect(btnX, btnY, btnW, btnH, 10);
+    ctx.roundRect(buttonX, buttonY, buttonW, buttonH, 10);
     ctx.fill();
     ctx.strokeStyle = '#ffffff';
     ctx.lineWidth = 2.5;
@@ -122,6 +114,6 @@ export function renderOverlays(ctx, rules, canvasWidth, canvasHeight) {
 
     ctx.fillStyle = '#ffffff';
     ctx.font = 'bold 20px sans-serif';
-    ctx.fillText('REMATCH', canvasWidth / 2, btnY + 33);
+    ctx.fillText('REMATCH', canvasWidth / 2, buttonY + 33);
   }
 }

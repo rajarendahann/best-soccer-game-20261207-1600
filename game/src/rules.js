@@ -17,8 +17,6 @@ export class Rules {
 
   update(deltaFrames) {
     if (this.state === 'playing') {
-      // 90 simulated minutes in ~3 real minutes (180 seconds @ 60fps = 10800 frames)
-      // 90 / 10800 = 0.008333 minutes per frame
       this.timer += deltaFrames;
       this.matchMinute = Math.min(90, Math.floor(1 + (this.timer / 120)));
 

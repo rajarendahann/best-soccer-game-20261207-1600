@@ -10,8 +10,8 @@ export function setupShot(shotName, rules, ball, teams) {
     rules.matchMinute = 1;
     rules.commentary = 'Kickoff! Match underway at Gelora Senja.';
     ball.reset();
-    teams.selatan.forEach(t => t.reset());
-    teams.utara.forEach(t => t.reset());
+    teams.selatan.forEach(player => player.reset());
+    teams.utara.forEach(player => player.reset());
   } else if (shotName === '2-action' || shotName === 'action' || shotName === 'play') {
     rules.state = 'playing';
     rules.selatanScore = 1;

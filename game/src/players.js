@@ -1,4 +1,4 @@
-// players.js - player objects, control, AI, goalkeepers, formations, and slide-tackle dust puff
+// players.js - Player objects, movement control, AI logic, goalkeeper tracking, formations, and slide-tackle dust effects.
 
 import { PITCH } from './pitch.js';
 import { playKick, playWhistle } from './audio.js';
@@ -6,7 +6,7 @@ import { playKick, playWhistle } from './audio.js';
 export class Player {
   constructor(team, number, isGK, homeX, homeY) {
     this.team = team; // 'selatan' or 'utara'
-    this.number = number; // 1 to 5 (1 is GK)
+    this.number = number; // 1 to 5 (1 is goalkeeper)
     this.isGK = isGK;
     this.homeX = homeX;
     this.homeY = homeY;
@@ -37,46 +37,48 @@ export class Player {
       return;
     }
 
-    if (this.tackleCooldown > 0) this.tackleCooldown--;
+    if (this.tackleCooldown > 0) {
+      this.tackleCooldown--;
+    }
 
-    const p = PITCH;
+    const pitch = PITCH;
 
     if (this.team === 'selatan' && isControlled) {
-      // Human control for Selatan controlled player
-      let dx = 0;
-      let dy = 0;
-      if (input.keys.KeyW || input.keys.ArrowUp) dy -= 1;
-      if (input.keys.KeyS || input.keys.ArrowDown) dy += 1;
-      if (input.keys.KeyA || input.keys.ArrowLeft) dx -= 1;
-      if (input.keys.KeyD || input.keys.ArrowRight) dx += 1;
+      // Human control logic for active Selatan player
+      let moveDirX = 0;
+      let moveDirY = 0;
+      if (input.keys.KeyW || input.keys.ArrowUp) moveDirY -= 1;
+      if (input.keys.KeyS || input.keys.ArrowDown) moveDirY += 1;
+      if (input.keys.KeyA || input.keys.ArrowLeft) moveDirX -= 1;
+      if (input.keys.KeyD || input.keys.ArrowRight) moveDirX += 1;
 
-      // Mouse click movement support
+      // Mouse click movement navigation support
       if (input.mouseDown && input.mouseX && input.mouseY) {
-        const mdx = input.mouseX - this.x;
-        const mdy = input.mouseY - this.y;
-        const mdist = Math.hypot(mdx, mdy);
-        if (mdist > 10) {
-          dx = mdx / mdist;
-          dy = mdy / mdist;
+        const mouseDeltaX = input.mouseX - this.x;
+        const mouseDeltaY = input.mouseY - this.y;
+        const mouseDistance = Math.hypot(mouseDeltaX, mouseDeltaY);
+        if (mouseDistance > 10) {
+          moveDirX = mouseDeltaX / mouseDistance;
+          moveDirY = mouseDeltaY / mouseDistance;
         }
       }
 
-      if (dx !== 0 && dy !== 0) {
-        const len = Math.hypot(dx, dy);
-        dx /= len;
-        dy /= len;
+      if (moveDirX !== 0 && moveDirY !== 0) {
+        const magnitude = Math.hypot(moveDirX, moveDirY);
+        moveDirX /= magnitude;
+        moveDirY /= magnitude;
       }
 
-      // Slide tackle
+      // Slide tackle trigger
       if ((input.keys.ShiftLeft || input.keys.ShiftRight) && !this.tackling && this.tackleCooldown === 0) {
         this.tackling = true;
         this.tackleCooldown = 60;
-        const tLen = Math.hypot(dx, dy);
-        if (tLen > 0) {
-          this.vx = (dx / tLen) * 9;
-          this.vy = (dy / tLen) * 9;
+        const tackleLen = Math.hypot(moveDirX, moveDirY);
+        if (tackleLen > 0) {
+          this.vx = (moveDirX / tackleLen) * 9;
+          this.vy = (moveDirY / tackleLen) * 9;
         } else {
-          this.vx = 7; // forward lunge towards opponent goal
+          this.vx = 7; // default forward lunge towards opposing goal
           this.vy = 0;
         }
       }
@@ -90,43 +92,43 @@ export class Player {
           this.tackling = false;
         }
       } else {
-        const currentSpeed = this.speed;
-        this.vx = dx * currentSpeed;
-        this.vy = dy * currentSpeed;
+        const activeSpeed = this.speed;
+        this.vx = moveDirX * activeSpeed;
+        this.vy = moveDirY * activeSpeed;
         this.x += this.vx;
         this.y += this.vy;
       }
 
     } else {
-      // AI behavior for teammates and opponents
+      // Autonomous AI behavior for teammates and opponents
       if (this.isGK) {
-        // Goalkeeper tracks ball y on goal line
-        const targetX = this.team === 'selatan' ? p.x + 25 : p.x + p.width - 25;
-        const targetY = Math.max(p.y + 220, Math.min(p.y + p.height - 220, ball.y));
-        this.x += (targetX - this.x) * 0.08;
-        this.y += (targetY - this.y) * 0.08;
+        // Goalkeeper tracks ball vertically along the goal line
+        const goalTargetX = this.team === 'selatan' ? pitch.x + 25 : pitch.x + pitch.width - 25;
+        const goalTargetY = Math.max(pitch.y + 220, Math.min(pitch.y + pitch.height - 220, ball.y));
+        this.x += (goalTargetX - this.x) * 0.08;
+        this.y += (goalTargetY - this.y) * 0.08;
       } else {
-        // Field AI: chase ball loosely while holding formation offset
-        const targetX = (ball.x + this.homeX * 2) / 3;
-        const targetY = (ball.y + this.homeY * 2) / 3;
-        const adx = targetX - this.x;
-        const ady = targetY - this.y;
-        const dist = Math.hypot(adx, ady);
-        if (dist > 5) {
-          const spd = this.speed * 0.85;
-          this.x += (adx / dist) * spd;
-          this.y += (ady / dist) * spd;
+        // Field AI: pursue ball loosely while anchoring to home formation offset
+        const targetAnchorX = (ball.x + this.homeX * 2) / 3;
+        const targetAnchorY = (ball.y + this.homeY * 2) / 3;
+        const diffX = targetAnchorX - this.x;
+        const diffY = targetAnchorY - this.y;
+        const distanceToAnchor = Math.hypot(diffX, diffY);
+        if (distanceToAnchor > 5) {
+          const aiSpeed = this.speed * 0.85;
+          this.x += (diffX / distanceToAnchor) * aiSpeed;
+          this.y += (diffY / distanceToAnchor) * aiSpeed;
         }
       }
     }
 
-    // Keep within pitch bounds
-    this.x = Math.max(p.x + this.radius, Math.min(p.x + p.width - this.radius, this.x));
-    this.y = Math.max(p.y + this.radius, Math.min(p.y + p.height - this.radius, this.y));
+    // Keep player within pitch boundaries
+    this.x = Math.max(pitch.x + this.radius, Math.min(pitch.x + pitch.width - this.radius, this.x));
+    this.y = Math.max(pitch.y + this.radius, Math.min(pitch.y + pitch.height - this.radius, this.y));
   }
 
   draw(ctx, isControlled) {
-    // Slide tackle dust puff effect (drawn behind player)
+    // Slide tackle dust puff visual effect (rendered behind player)
     if (this.tackling) {
       ctx.fillStyle = 'rgba(235, 235, 235, 0.55)';
       ctx.beginPath();
@@ -138,35 +140,35 @@ export class Player {
       ctx.fill();
     }
 
-    // Shadow
+    // Player drop shadow
     ctx.fillStyle = 'rgba(0, 0, 0, 0.32)';
     ctx.beginPath();
     ctx.arc(this.x + 2, this.y + 5, this.radius, 0, Math.PI * 2);
     ctx.fill();
 
-    // Kit colors: Selatan = Red/White (#d32f2f), Utara = Blue (#1976d2)
-    const baseColor = this.team === 'selatan' ? '#d32f2f' : '#1976d2';
-    const accentColor = this.team === 'selatan' ? '#ffffff' : '#ffeb3b';
+    // Kit color themes: Selatan = Red/White (#d32f2f), Utara = Blue (#1976d2)
+    const primaryKitColor = this.team === 'selatan' ? '#d32f2f' : '#1976d2';
+    const accentKitColor = this.team === 'selatan' ? '#ffffff' : '#ffeb3b';
 
-    // Body circle
-    ctx.fillStyle = baseColor;
+    // Player body circle
+    ctx.fillStyle = primaryKitColor;
     ctx.beginPath();
     ctx.arc(this.x, this.y, this.radius, 0, Math.PI * 2);
     ctx.fill();
 
-    // Jersey collar / accent
-    ctx.strokeStyle = accentColor;
+    // Jersey collar / border accent
+    ctx.strokeStyle = accentKitColor;
     ctx.lineWidth = 3;
     ctx.stroke();
 
-    // Kit number
-    ctx.fillStyle = accentColor;
+    // Kit number label
+    ctx.fillStyle = accentKitColor;
     ctx.font = 'bold 11px sans-serif';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillText(this.number, this.x, this.y);
 
-    // Indicator ring for controlled player
+    // Highlight indicator ring for currently active controlled player
     if (this.team === 'selatan' && isControlled) {
       ctx.strokeStyle = '#ffeb3b';
       ctx.lineWidth = 2.5;
@@ -178,26 +180,26 @@ export class Player {
 }
 
 export function createTeams() {
-  const p = PITCH;
-  const midX = p.x + p.width / 2;
-  const midY = p.y + p.height / 2;
+  const pitch = PITCH;
+  const centerX = pitch.x + pitch.width / 2;
+  const centerY = pitch.y + pitch.height / 2;
 
-  // Selatan FC (Red/White) - attacking right
+  // Selatan FC (Red/White kit) - attacking right side
   const selatan = [
-    new Player('selatan', 1, true, p.x + 30, midY), // GK
-    new Player('selatan', 2, false, midX - 220, midY - 120), // DF
-    new Player('selatan', 3, false, midX - 220, midY + 120), // DF
-    new Player('selatan', 4, false, midX - 120, midY), // MF
-    new Player('selatan', 5, false, midX - 60, midY - 80), // FW
+    new Player('selatan', 1, true, pitch.x + 30, centerY), // Goalkeeper
+    new Player('selatan', 2, false, centerX - 220, centerY - 120), // Defender
+    new Player('selatan', 3, false, centerX - 220, centerY + 120), // Defender
+    new Player('selatan', 4, false, centerX - 120, centerY), // Midfielder
+    new Player('selatan', 5, false, centerX - 60, centerY - 80), // Forward
   ];
 
-  // Utara United (Blue) - attacking left
+  // Utara United (Blue kit) - attacking left side
   const utara = [
-    new Player('utara', 1, true, p.x + p.width - 30, midY), // GK
-    new Player('utara', 2, false, midX + 220, midY - 120), // DF
-    new Player('utara', 3, false, midX + 220, midY + 120), // DF
-    new Player('utara', 4, false, midX + 120, midY), // MF
-    new Player('utara', 5, false, midX + 60, midY + 80), // FW
+    new Player('utara', 1, true, pitch.x + pitch.width - 30, centerY), // Goalkeeper
+    new Player('utara', 2, false, centerX + 220, centerY - 120), // Defender
+    new Player('utara', 3, false, centerX + 220, centerY + 120), // Defender
+    new Player('utara', 4, false, centerX + 120, centerY), // Midfielder
+    new Player('utara', 5, false, centerX + 60, centerY + 80), // Forward
   ];
 
   return { selatan, utara };

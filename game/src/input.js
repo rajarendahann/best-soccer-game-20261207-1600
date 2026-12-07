@@ -1,59 +1,59 @@
 // input.js - keyboard and mouse input handling for soccer game
 
-export function createInput(canvas) {
-  const keys = {};
-  let mouseX = 0;
-  let mouseY = 0;
-  let mouseDown = false;
-  let spacePressed = false;
+export function createInput(canvasElement) {
+  const activeKeys = {};
+  let currentMouseX = 0;
+  let currentMouseY = 0;
+  let isMouseDown = false;
+  let spaceTriggered = false;
 
   window.addEventListener('keydown', (e) => {
-    keys[e.code] = true;
+    activeKeys[e.code] = true;
     if (e.code === 'Space') {
-      spacePressed = true;
+      spaceTriggered = true;
       e.preventDefault();
     }
   });
 
   window.addEventListener('keyup', (e) => {
-    keys[e.code] = false;
+    activeKeys[e.code] = false;
     if (e.code === 'Space') {
-      spacePressed = false;
+      spaceTriggered = false;
     }
   });
 
-  canvas.addEventListener('mousemove', (e) => {
-    const rect = canvas.getBoundingClientRect();
-    mouseX = e.clientX - rect.left;
-    mouseY = e.clientY - rect.top;
+  canvasElement.addEventListener('mousemove', (e) => {
+    const rect = canvasElement.getBoundingClientRect();
+    currentMouseX = e.clientX - rect.left;
+    currentMouseY = e.clientY - rect.top;
   });
 
-  canvas.addEventListener('mousedown', (e) => {
-    mouseDown = true;
-    spacePressed = true;
+  canvasElement.addEventListener('mousedown', (e) => {
+    isMouseDown = true;
+    spaceTriggered = true;
   });
 
-  canvas.addEventListener('mouseup', (e) => {
-    mouseDown = false;
-    spacePressed = false;
+  canvasElement.addEventListener('mouseup', (e) => {
+    isMouseDown = false;
+    spaceTriggered = false;
   });
 
   window.addEventListener('blur', () => {
-    for (const k in keys) keys[k] = false;
-    mouseDown = false;
-    spacePressed = false;
+    for (const key in activeKeys) activeKeys[key] = false;
+    isMouseDown = false;
+    spaceTriggered = false;
   });
 
   return {
-    keys,
-    get mouseX() { return mouseX; },
-    get mouseY() { return mouseY; },
-    get mouseDown() { return mouseDown; },
-    get spacePressed() { return spacePressed; },
+    keys: activeKeys,
+    get mouseX() { return currentMouseX; },
+    get mouseY() { return currentMouseY; },
+    get mouseDown() { return isMouseDown; },
+    get spacePressed() { return spaceTriggered; },
     consumeSpace() {
-      const sp = spacePressed;
-      spacePressed = false;
-      return sp;
+      const val = spaceTriggered;
+      spaceTriggered = false;
+      return val;
     }
   };
 }

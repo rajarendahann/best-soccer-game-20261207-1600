@@ -1,157 +1,155 @@
 // audio.js - WebAudio synthesized sound effects and crowd ambience
-let ctx = null;
-let ambientGain = null;
-let ambientNode = null;
+let audioCtx = null;
+let crowdGain = null;
+let crowdNoiseNode = null;
 
 export function initAudio() {
-  if (ctx) return;
+  if (audioCtx) return;
   try {
-    const AudioContext = window.AudioContext || window.webkitAudioContext;
-    ctx = new AudioContext();
-  } catch (e) {
-    console.warn('WebAudio not supported', e);
+    const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+    audioCtx = new AudioContextClass();
+  } catch (err) {
+    console.warn('WebAudio not supported', err);
   }
 }
 
 export function resumeAudio() {
-  if (ctx && ctx.state === 'suspended') {
-    ctx.resume();
+  if (audioCtx && audioCtx.state === 'suspended') {
+    audioCtx.resume();
   }
 }
 
 export function playWhistle() {
   initAudio();
   resumeAudio();
-  if (!ctx) return;
+  if (!audioCtx) return;
   
-  const now = ctx.currentTime;
-  const osc = ctx.createOscillator();
-  const gain = ctx.createGain();
+  const timeNow = audioCtx.currentTime;
+  const oscillator = audioCtx.createOscillator();
+  const gainNode = audioCtx.createGain();
   
-  osc.type = 'sine';
-  osc.frequency.setValueAtTime(2400, now);
-  osc.frequency.setValueAtTime(2800, now + 0.15);
+  oscillator.type = 'sine';
+  oscillator.frequency.setValueAtTime(2400, timeNow);
+  oscillator.frequency.setValueAtTime(2800, timeNow + 0.15);
   
-  gain.gain.setValueAtTime(0.3, now);
-  gain.gain.exponentialRampToValueAtTime(0.001, now + 0.4);
+  gainNode.gain.setValueAtTime(0.3, timeNow);
+  gainNode.gain.exponentialRampToValueAtTime(0.001, timeNow + 0.4);
   
-  osc.connect(gain);
-  gain.connect(ctx.destination);
+  oscillator.connect(gainNode);
+  gainNode.connect(audioCtx.destination);
   
-  osc.start(now);
-  osc.stop(now + 0.4);
+  oscillator.start(timeNow);
+  oscillator.stop(timeNow + 0.4);
 }
 
 export function playKick() {
   initAudio();
   resumeAudio();
-  if (!ctx) return;
+  if (!audioCtx) return;
 
-  const now = ctx.currentTime;
-  const osc = ctx.createOscillator();
-  const gain = ctx.createGain();
+  const timeNow = audioCtx.currentTime;
+  const oscillator = audioCtx.createOscillator();
+  const gainNode = audioCtx.createGain();
 
-  osc.type = 'triangle';
-  osc.frequency.setValueAtTime(150, now);
-  osc.frequency.exponentialRampToValueAtTime(30, now + 0.1);
+  oscillator.type = 'triangle';
+  oscillator.frequency.setValueAtTime(150, timeNow);
+  oscillator.frequency.exponentialRampToValueAtTime(30, timeNow + 0.1);
 
-  gain.gain.setValueAtTime(0.5, now);
-  gain.gain.exponentialRampToValueAtTime(0.001, now + 0.1);
+  gainNode.gain.setValueAtTime(0.5, timeNow);
+  gainNode.gain.exponentialRampToValueAtTime(0.001, timeNow + 0.1);
 
-  osc.connect(gain);
-  gain.connect(ctx.destination);
+  oscillator.connect(gainNode);
+  gainNode.connect(audioCtx.destination);
 
-  osc.start(now);
-  osc.stop(now + 0.1);
+  oscillator.start(timeNow);
+  oscillator.stop(timeNow + 0.1);
 }
 
 export function playGoal() {
   initAudio();
   resumeAudio();
-  if (!ctx) return;
+  if (!audioCtx) return;
 
-  const now = ctx.currentTime;
+  const timeNow = audioCtx.currentTime;
   
-  // Goal horn (sawtooth chord)
   [220, 277.18, 329.63, 440].forEach((freq) => {
-    const osc = ctx.createOscillator();
-    const gain = ctx.createGain();
-    osc.type = 'sawtooth';
-    osc.frequency.setValueAtTime(freq, now);
+    const oscillator = audioCtx.createOscillator();
+    const gainNode = audioCtx.createGain();
+    oscillator.type = 'sawtooth';
+    oscillator.frequency.setValueAtTime(freq, timeNow);
     
-    gain.gain.setValueAtTime(0.15, now);
-    gain.gain.exponentialRampToValueAtTime(0.001, now + 1.5);
+    gainNode.gain.setValueAtTime(0.15, timeNow);
+    gainNode.gain.exponentialRampToValueAtTime(0.001, timeNow + 1.5);
     
-    osc.connect(gain);
-    gain.connect(ctx.destination);
+    oscillator.connect(gainNode);
+    gainNode.connect(audioCtx.destination);
     
-    osc.start(now);
-    osc.stop(now + 1.5);
+    oscillator.start(timeNow);
+    oscillator.stop(timeNow + 1.5);
   });
 }
 
 export function playClick() {
   initAudio();
   resumeAudio();
-  if (!ctx) return;
+  if (!audioCtx) return;
 
-  const now = ctx.currentTime;
-  const osc = ctx.createOscillator();
-  const gain = ctx.createGain();
+  const timeNow = audioCtx.currentTime;
+  const oscillator = audioCtx.createOscillator();
+  const gainNode = audioCtx.createGain();
   
-  osc.type = 'sine';
-  osc.frequency.setValueAtTime(800, now);
+  oscillator.type = 'sine';
+  oscillator.frequency.setValueAtTime(800, timeNow);
   
-  gain.gain.setValueAtTime(0.1, now);
-  gain.gain.exponentialRampToValueAtTime(0.001, now + 0.05);
+  gainNode.gain.setValueAtTime(0.1, timeNow);
+  gainNode.gain.exponentialRampToValueAtTime(0.001, timeNow + 0.05);
   
-  osc.connect(gain);
-  gain.connect(ctx.destination);
+  oscillator.connect(gainNode);
+  gainNode.connect(audioCtx.destination);
   
-  osc.start(now);
-  osc.stop(now + 0.05);
+  oscillator.start(timeNow);
+  oscillator.stop(timeNow + 0.05);
 }
 
 export function setAmbient(active) {
   initAudio();
   resumeAudio();
-  if (!ctx) return;
+  if (!audioCtx) return;
 
-  if (active && !ambientNode) {
+  if (active && !crowdNoiseNode) {
     try {
-      // Create filtered white noise for stadium crowd ambience
-      const bufferSize = ctx.sampleRate * 2;
-      const buffer = ctx.createBuffer(1, bufferSize, ctx.sampleRate);
-      const data = buffer.getChannelData(0);
+      const bufferSize = audioCtx.sampleRate * 2;
+      const noiseBuffer = audioCtx.createBuffer(1, bufferSize, audioCtx.sampleRate);
+      const outputData = noiseBuffer.getChannelData(0);
       for (let i = 0; i < bufferSize; i++) {
-        data[i] = Math.random() * 2 - 1;
+        outputData[i] = Math.random() * 2 - 1;
       }
 
-      ambientNode = ctx.createBufferSource();
-      ambientNode.buffer = buffer;
-      ambientNode.loop = true;
+      crowdNoiseNode = audioCtx.createBufferSource();
+      crowdNoiseNode.buffer = noiseBuffer;
+      crowdNoiseNode.loop = true;
 
-      const filter = ctx.createBiquadFilter();
-      filter.type = 'bandpass';
-      filter.frequency.value = 400;
-      filter.Q.value = 1.0;
+      const bandpassFilter = audioCtx.createBiquadFilter();
+      bandpassFilter.type = 'bandpass';
+      bandpassFilter.frequency.value = 400;
+      bandpassFilter.Q.value = 1.0;
 
-      ambientGain = ctx.createGain();
-      ambientGain.gain.setValueAtTime(0.05, ctx.currentTime);
+      crowdGain = audioCtx.createGain();
+      crowdGain.gain.setValueAtTime(0.05, audioCtx.currentTime);
 
-      ambientNode.connect(filter);
-      filter.connect(ambientGain);
-      ambientGain.connect(ctx.destination);
+      crowdNoiseNode.connect(bandpassFilter);
+      bandpassFilter.connect(crowdGain);
+      crowdGain.connect(audioCtx.destination);
 
-      ambientNode.start();
-    } catch (e) {
-      console.warn('Ambient audio error', e);
+      crowdNoiseNode.start();
+    } catch (err) {
+      console.warn('Ambient audio error', err);
     }
-  } else if (!active && ambientNode) {
+  } else if (!active && crowdNoiseNode) {
     try {
-      ambientNode.stop();
-      ambientNode.disconnect();
-      ambientNode = null;
-    } catch (e) {}
+      crowdNoiseNode.stop();
+      crowdNoiseNode.disconnect();
+      crowdNoiseNode = null;
+    } catch (err) {}
   }
 }
