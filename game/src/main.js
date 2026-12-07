@@ -1,134 +1,200 @@
-// Boot and the one loop: input is read every frame, the world advances in fixed 1/60 s steps
-// (several in a slow frame, none in a fast one), and the renderer paints what is there. The game
-// moves between four screens: title, play, paused and game over.
-//
-// ?seed=N fixes the falling pattern. ?shot=start|play|end (with &seed=N) stages that scene
-// instead of running the loop, paints it twice and sets window.__shotReady for a screenshot.
-import { BEST_KEY, LIVES, STEP } from './config.js';
-import { createRandom } from './random.js';
-import { createWorld, EVENT_HIT, EVENT_OVER } from './world.js';
-import { ACTION_CONFIRM, ACTION_PAUSE, createInput } from './input.js';
-import { createRenderer, SCREEN_OVER, SCREEN_PAUSED, SCREEN_PLAY, SCREEN_TITLE } from './render.js';
-import { stageShot } from './shots.js';
+// main.js - boot + main game loop for Gelora Senja Soccer
 
-/** The longest frame the loop catches up on; a longer stall (a hidden tab) is dropped, not replayed. */
-const MAX_FRAME = 0.25;
-
-const params = new URLSearchParams(window.location.search);
-const shot = params.get('shot');
-const seedParam = Number.parseInt(params.get('seed') ?? '', 10);
-const seed = Number.isInteger(seedParam) ? seedParam : Math.floor(Math.random() * 4294967296);
+import { PITCH, drawPitch } from './pitch.js';
+import { Ball } from './ball.js';
+import { createTeams } from './players.js';
+import { Rules } from './rules.js';
+import { createInput } from './input.js';
+import { renderHUD, renderChargeMeter, renderOverlays } from './render.js';
+import { initAudio, playWhistle, playKick, playGoal, playClick, setAmbient } from './audio.js';
+import { setupShot } from './shots.js';
 
 const canvas = document.getElementById('game');
-const status = document.getElementById('status');
-const world = createWorld(createRandom(seed));
-const renderer = createRenderer(canvas);
+const ctx = canvas.getContext('2d');
 
-function readBest() {
-  try {
-    return Number.parseInt(window.localStorage.getItem(BEST_KEY) ?? '0', 10) || 0;
-  } catch {
-    return 0;
+function resizeCanvas() {
+  canvas.width = window.innerWidth;
+  canvas.height = window.innerHeight;
+}
+window.addEventListener('resize', resizeCanvas);
+resizeCanvas();
+
+const input = createInput(canvas);
+const ball = new Ball();
+const teams = createTeams();
+const rules = new Rules();
+
+let chargePower = 0;
+
+// Check URL query for screenshots (?shot=1-kickoff, etc.)
+const urlParams = new URLSearchParams(window.location.search);
+const shotParam = urlParams.get('shot');
+if (shotParam) {
+  setupShot(shotParam, rules, ball, teams);
+  if (rules.initialCharge) {
+    chargePower = rules.initialCharge;
   }
+  window.__shotReady = true;
 }
 
-function saveBest(value) {
-  try {
-    window.localStorage.setItem(BEST_KEY, String(value));
-  } catch {
-    // Storage can be off (private windows): the best score then lasts this visit only.
+let controlledIndex = 0;
+
+// Enable ambient crowd sound on first user interaction
+window.addEventListener('pointerdown', () => {
+  initAudio();
+  setAmbient(true);
+  if (rules.state === 'kickoff') {
+    playWhistle();
+    rules.resumeKickoff();
+  } else if (rules.state === 'fulltime') {
+    playClick();
+    rules.reset();
+    ball.reset();
+    teams.selatan.forEach(t => t.reset());
+    teams.utara.forEach(t => t.reset());
+    playWhistle();
   }
-}
+}, { once: true });
 
-function runShot(name) {
-  const scene = stageShot(name, world);
-  let painted = 0;
-  function paint() {
-    renderer.draw(world.state, scene.screen, scene.best);
-    painted += 1;
-    if (painted < 2) requestAnimationFrame(paint);
-    else window.__shotReady = true;
-  }
-  requestAnimationFrame(paint);
-}
-
-function runGame() {
-  const input = createInput(canvas);
-  let screen = SCREEN_TITLE;
-  let best = readBest();
-  let accumulator = 0;
-  let last = performance.now();
-
-  // Screen readers (and anyone watching the page's text) hear the screen changes and each hit.
-  function announce(message) {
-    status.textContent = message;
-  }
-
-  function startGame() {
-    world.reset();
-    accumulator = 0;
-    screen = SCREEN_PLAY;
-    announce(`Playing. ${LIVES} lives.`);
-  }
-
-  function endGame() {
-    screen = SCREEN_OVER;
-    if (world.state.score > best) {
-      best = world.state.score;
-      saveBest(best);
+function update() {
+  if (rules.state === 'kickoff') {
+    if (input.keys.Space || input.mouseDown) {
+      playWhistle();
+      rules.resumeKickoff();
+      setAmbient(true);
     }
-    announce(`Game over. Score ${world.state.score}. Best ${best}.`);
+    return;
   }
 
-  function handleActions() {
-    const actions = input.takeActions();
-    if (actions & ACTION_CONFIRM && (screen === SCREEN_TITLE || screen === SCREEN_OVER)) startGame();
-    else if (actions & ACTION_PAUSE && screen === SCREEN_PLAY) {
-      screen = SCREEN_PAUSED;
-      announce('Paused.');
-    } else if (actions & (ACTION_PAUSE | ACTION_CONFIRM) && screen === SCREEN_PAUSED) {
-      screen = SCREEN_PLAY;
-      announce('Playing.');
+  if (rules.state === 'goal') {
+    if (input.keys.Space || input.mouseDown) {
+      rules.state = 'playing';
+      ball.reset();
+      teams.selatan.forEach(t => t.reset());
+      teams.utara.forEach(t => t.reset());
+    }
+    return;
+  }
+
+  if (rules.state === 'fulltime') {
+    if (input.keys.Space || input.mouseDown) {
+      rules.reset();
+      ball.reset();
+      teams.selatan.forEach(t => t.reset());
+      teams.utara.forEach(t => t.reset());
+      playWhistle();
+    }
+    return;
+  }
+
+  rules.update(1);
+
+  // Auto-switch: Find closest Selatan field player to ball
+  let minDist = Infinity;
+  let closestIdx = 0;
+  for (let i = 1; i < teams.selatan.length; i++) {
+    const dist = Math.hypot(teams.selatan[i].x - ball.x, teams.selatan[i].y - ball.y);
+    if (dist < minDist) {
+      minDist = dist;
+      closestIdx = i;
     }
   }
+  controlledIndex = closestIdx;
 
-  function step() {
-    if (screen === SCREEN_TITLE) {
-      world.step(STEP, 0, true);
-      return;
+  if (input.spacePressed || input.mouseDown) {
+    chargePower = Math.min(25, chargePower + 0.5);
+  } else if (chargePower > 0) {
+    const p = teams.selatan[controlledIndex];
+    const distToBall = Math.hypot(p.x - ball.x, p.y - ball.y);
+    if (distToBall < p.radius + ball.radius + 15) {
+      playKick();
+      const targetX = PITCH.x + PITCH.width;
+      const targetY = PITCH.y + PITCH.height / 2;
+      const angle = Math.atan2(targetY - ball.y, targetX - ball.x);
+      ball.vx = Math.cos(angle) * chargePower;
+      ball.vy = Math.sin(angle) * chargePower;
+      ball.z = Math.min(15, chargePower * 0.6); // launch ball into air on hard shot
     }
-    const events = world.step(STEP, input.direction(), false);
-    if (events & EVENT_OVER) endGame();
-    else if (events & EVENT_HIT) announce(world.state.lives === 1 ? 'Hit. 1 life left.' : `Hit. ${world.state.lives} lives left.`);
+    chargePower = 0;
   }
 
-  function frame(now) {
-    requestAnimationFrame(frame);
-    accumulator += Math.min((now - last) / 1000, MAX_FRAME);
-    last = now;
-    handleActions();
-    if (screen === SCREEN_TITLE || screen === SCREEN_PLAY) {
-      while (accumulator >= STEP && (screen === SCREEN_TITLE || screen === SCREEN_PLAY)) {
-        step();
-        accumulator -= STEP;
-      }
-    } else {
-      accumulator = 0;
-    }
-    renderer.draw(world.state, screen, best);
+  ball.update();
+
+  const scoredTeam = ball.isScored();
+  if (scoredTeam) {
+    playGoal();
+    rules.scoreGoal(scoredTeam === 'utara' ? 'utara' : 'selatan');
   }
 
-  // Leaving the tab pauses a running game rather than letting blocks fall unseen.
-  document.addEventListener('visibilitychange', () => {
-    if (document.hidden && screen === SCREEN_PLAY) {
-      screen = SCREEN_PAUSED;
-      announce('Paused.');
+  teams.selatan.forEach((player, idx) => {
+    const isCtrl = (idx === controlledIndex);
+    player.update(ball, input, isCtrl, chargePower, (pow) => {
+      playKick();
+      const targetX = PITCH.x + PITCH.width;
+      const targetY = PITCH.y + PITCH.height / 2;
+      const angle = Math.atan2(targetY - ball.y, targetX - ball.x);
+      ball.vx = Math.cos(angle) * pow;
+      ball.vy = Math.sin(angle) * pow;
+      ball.z = Math.min(15, pow * 0.6);
+    });
+
+    const dist = Math.hypot(player.x - ball.x, player.y - ball.y);
+    if (dist < player.radius + ball.radius) {
+      playKick();
+      const angle = Math.atan2(ball.y - player.y, ball.x - player.x);
+      const push = player.tackling ? 8 : 4;
+      ball.vx = Math.cos(angle) * push + player.vx * 0.5;
+      ball.vy = Math.sin(angle) * push + player.vy * 0.5;
     }
   });
 
-  announce('Block Dodger. Press Space or click to start.');
-  requestAnimationFrame(frame);
+  teams.utara.forEach((player) => {
+    player.update(ball, input, false, 0, null);
+
+    const dist = Math.hypot(player.x - ball.x, player.y - ball.y);
+    if (dist < player.radius + ball.radius) {
+      playKick();
+      const angle = Math.atan2(ball.y - player.y, ball.x - player.x);
+      ball.vx = Math.cos(angle) * 4 + player.vx * 0.5;
+      ball.vy = Math.sin(angle) * 4 + player.vy * 0.5;
+    }
+  });
 }
 
-if (shot) runShot(shot);
-else runGame();
+function render() {
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+  ctx.save();
+  const scale = Math.min(canvas.width / (PITCH.width + 100), canvas.height / (PITCH.height + 100));
+  ctx.translate((canvas.width - (PITCH.width + 100) * scale) / 2, (canvas.height - (PITCH.height + 100) * scale) / 2);
+  ctx.scale(scale, scale);
+
+  ctx.translate(50, 50);
+
+  drawPitch(ctx, rules.matchMinute / 90, rules.state === 'goal');
+  ball.draw(ctx);
+
+  teams.selatan.forEach((player, idx) => {
+    player.draw(ctx, idx === controlledIndex);
+    if (idx === controlledIndex) {
+      renderChargeMeter(ctx, player, chargePower);
+    }
+  });
+
+  teams.utara.forEach((player) => {
+    player.draw(ctx, false);
+  });
+
+  ctx.restore();
+
+  renderHUD(ctx, rules, canvas.width);
+  renderOverlays(ctx, rules, canvas.width, canvas.height);
+}
+
+function loop() {
+  update();
+  render();
+  requestAnimationFrame(loop);
+}
+
+requestAnimationFrame(loop);
